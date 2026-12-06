@@ -1,0 +1,133 @@
+# Copyright (c) 2026 Devexperts LLC.
+# SPDX-License-Identifier: MPL-2.0
+
+# Builds the sample on Windows x64 and Linux x64 and runs it (a binary and a text tape, read back through the feed of
+# the SDK); makes the bundle and builds it on both systems without network access to the SDK archives; publishes the
+# bundle as an asset of the GitHub release of a tag v*.
+
+name: build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and run (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ windows-2022, ubuntu-22.04 ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test (a binary and a text tape, read back)
+        working-directory: build
+        run: ctest -C Release --output-on-failure --no-tests=error
+
+      - name: Run (1000000 records)
+        working-directory: build
+        run: |
+          if [ -f Release/TapeSample.exe ]; then exe=Release/TapeSample.exe; else exe=./TapeSample; fi
+          "$exe" --fields
+          "$exe" --verify quotes.qds
+          "$exe" --format text --verify quotes-text.qds
+
+  bundle:
+    name: Make the bundle
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # A tag names the bundle; otherwise the script names it after the SDK version (sdk-<version>).
+      - name: Make the bundle
+        run: |
+          version=()
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=(-DBUNDLE_VERSION="$GITHUB_REF_NAME"); fi
+          cmake -DOUTPUT_DIR=dist "${version[@]}" -P scripts/make-bundle.cmake
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle
+          path: dist/*.zip
+          if-no-files-found: error
+
+  bundle-test:
+    name: Build the bundle offline (${{ matrix.os }})
+    needs: bundle
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ windows-2022, ubuntu-22.04 ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: bundle
+          path: dist
+
+      - name: Unpack
+        run: |
+          mkdir unpacked
+          cd unpacked
+          cmake -E tar xf ../dist/*.zip
+          ls
+
+      # The downloads go to a host that does not exist: the build has to take the SDK from third_party.
+      - name: Configure and build without the downloads
+        run: |
+          cd unpacked/*/
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DDXFEED_GRAAL_NATIVE_SDK_BASE_URL=https://sdk.invalid/
+          cmake --build build --config Release --parallel
+
+      - name: Test
+        run: |
+          cd unpacked/*/build
+          ctest -C Release --output-on-failure --no-tests=error
+
+  release:
+    name: Publish the bundle
+    if: github.ref_type == 'tag'
+    needs: [ build, bundle-test ]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: bundle
+          path: dist
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/*.zip --title "$GITHUB_REF_NAME" --generate-notes
+          fi
