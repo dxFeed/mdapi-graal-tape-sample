@@ -46,7 +46,7 @@ inline std::int64_t recordsOfSymbol(std::int64_t records, std::int32_t symbols, 
 // the previous record. The writer and the reader run the same generators: the reader regenerates each quote of a symbol
 // as its event arrives, since the feed keeps the order of the records of a symbol.
 class QuoteGenerator {
-  public:
+    public:
     // The time of the first record: 2026-01-05 14:30:00 UTC.
     static constexpr std::int64_t START_MILLIS = 1'767'623'400'000;
 
@@ -80,7 +80,7 @@ class QuoteGenerator {
         return quote;
     }
 
-  private:
+    private:
     // SplitMix64.
     std::uint64_t random() {
         std::uint64_t z = (state_ += 0x9E3779B97F4A7C15ULL);

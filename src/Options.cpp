@@ -87,8 +87,8 @@ bool parseOptions(int argc, char *argv[], Options &options, std::string &error) 
             }
         } else if (argument == "--symbols") {
             if (!value(text) || !parseNumber<std::int32_t>(text, 1, options.symbols) || options.symbols > 10000) {
-                error = error.empty() ? "the number of symbols is from 1 to 10000, not '" + std::string(text) + "'"
-                                      : error;
+                error =
+                    error.empty() ? "the number of symbols is from 1 to 10000, not '" + std::string(text) + "'" : error;
 
                 return false;
             }

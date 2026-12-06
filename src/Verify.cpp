@@ -152,7 +152,7 @@ struct SymbolState {
 };
 
 class Checker {
-  public:
+    public:
     explicit Checker(const Options &options) {
         for (std::int32_t symbol = 0; symbol < options.symbols; ++symbol) {
             const std::int64_t expected = recordsOfSymbol(options.records, options.symbols, symbol);
@@ -227,7 +227,7 @@ class Checker {
         return false;
     }
 
-  private:
+    private:
     static std::int64_t cents(double price) {
         return std::isfinite(price) ? std::llround(price * 100.0) : -1;
     }
