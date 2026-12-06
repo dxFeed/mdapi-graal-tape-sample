@@ -34,17 +34,53 @@ else ()
     target_compile_options(TapeSample PRIVATE -Wall -Wextra -Wpedantic)
 endif ()
 
-# The SDK library goes next to the executable, which finds it there: Windows looks in the directory of the executable,
-# Linux and macOS by the rpath.
-if (APPLE)
-    set_target_properties(TapeSample PROPERTIES BUILD_RPATH "@loader_path")
-elseif (UNIX)
-    set_target_properties(TapeSample PROPERTIES BUILD_RPATH "$ORIGIN")
+# Linux: the C++ runtime is linked in, so the executable needs only the glibc of the system (and the SDK library).
+if (UNIX AND NOT APPLE)
+    target_link_options(TapeSample PRIVATE -static-libstdc++ -static-libgcc)
 endif ()
+
+# The SDK library goes next to the executable, which finds it there: Windows looks in the directory of the executable,
+# Linux and macOS by the rpath. The rpath is only that directory, in the build tree and in the binary bundle alike.
+if (APPLE)
+    set_target_properties(TapeSample PROPERTIES INSTALL_RPATH "@loader_path")
+elseif (UNIX)
+    set_target_properties(TapeSample PROPERTIES INSTALL_RPATH "$ORIGIN")
+endif ()
+
+set_target_properties(TapeSample PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH_USE_LINK_PATH OFF)
 
 add_custom_command(TARGET TapeSample POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:DxFeedGraalNativeSdk> $<TARGET_FILE_DIR:TapeSample>
         )
+
+# The binary bundle (cpack in the build directory): the executable, the SDK library, the run guide and the licenses in
+# one directory, which runs wherever it is unpacked.
+set(TAPE_SAMPLE_BUNDLE_VERSION "" CACHE STRING "The version in the name of the binary bundle (empty: sdk-<SDK version>)")
+set(_bundle_version "${TAPE_SAMPLE_BUNDLE_VERSION}")
+
+if (_bundle_version STREQUAL "")
+    set(_bundle_version "sdk-${DXFEED_GRAAL_NATIVE_SDK_VERSION}")
+endif ()
+
+install(TARGETS TapeSample RUNTIME DESTINATION .)
+install(FILES $<TARGET_FILE:DxFeedGraalNativeSdk> DESTINATION .)
+install(FILES docs/RUNNING.md DESTINATION . RENAME README.md)
+install(FILES LICENSE DESTINATION .)
+install(FILES "${dxfeedgraalnativesdk_SOURCE_DIR}/LICENSE" DESTINATION . RENAME LICENSE-dxfeed-graal-native-sdk)
+
+if (MSVC)
+    # The SDK library and the executable need the Visual C++ runtime: it goes into the bundle, so that the bundle runs
+    # where the Visual C++ Redistributable is not installed. The Universal CRT is a part of Windows 10 and newer.
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
+    set(CMAKE_INSTALL_UCRT_LIBRARIES OFF)
+    include(InstallRequiredSystemLibraries)
+endif ()
+
+set(CPACK_GENERATOR ZIP)
+set(CPACK_PACKAGE_FILE_NAME "mdapi-graal-tape-sample-${_bundle_version}-${DXFEED_GRAAL_NATIVE_SDK_PLATFORM}")
+set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
+set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}/dist")
+include(CPack)
 
 # ctest: write a binary and a text tape and read each back through the feed of the SDK. The "partial" tests end with a
 # part of a batch and give the symbols unequal numbers of records; "empty" writes a tape of no records.

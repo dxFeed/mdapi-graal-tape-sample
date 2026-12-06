@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MPL-2.0
 
 #
-# Makes the bundle: the sources of the sample with the SDK archives of Windows x64 and Linux x64 in third_party, so that
-# the sample builds without network access. Run it from any directory:
+# Makes the source bundle mdapi-graal-tape-sample-<version>-sources.zip: the sources of the sample with the SDK archives
+# of every platform in third_party, so that the sample builds on each of them without network access. Run it from any
+# directory:
 #
 #   cmake [-DOUTPUT_DIR=<dir>] [-DBUNDLE_VERSION=<text>] [-DSDK_ARCHIVE_DIR=<dir>] [-DPLATFORMS=<list>]
 #         -P scripts/make-bundle.cmake
@@ -11,7 +12,7 @@
 #   OUTPUT_DIR       where the zip goes (default: dist in the sample)
 #   BUNDLE_VERSION   the version in the name of the zip (default: sdk-<the SDK version>)
 #   SDK_ARCHIVE_DIR  a directory that already has the SDK archives (searched recursively); the others are downloaded
-#   PLATFORMS        the SDK archives to bundle (default: amd64-windows;amd64-linux)
+#   PLATFORMS        the SDK archives to bundle (default: all of cmake/DxFeedGraalNativeSdkVersion.cmake)
 #
 # Every archive is checked against the SHA-256 of cmake/DxFeedGraalNativeSdkVersion.cmake.
 #
@@ -32,12 +33,12 @@ if (NOT DEFINED BUNDLE_VERSION)
 endif ()
 
 if (NOT DEFINED PLATFORMS)
-    set(PLATFORMS amd64-windows amd64-linux)
+    set(PLATFORMS amd64-windows amd64-linux aarch64-linux x86_64-osx aarch64-osx)
 endif ()
 
 get_filename_component(OUTPUT_DIR "${OUTPUT_DIR}" ABSOLUTE)
 
-set(NAME "mdapi-graal-tape-sample-${BUNDLE_VERSION}")
+set(NAME "mdapi-graal-tape-sample-${BUNDLE_VERSION}-sources")
 set(STAGE "${OUTPUT_DIR}/stage")
 set(ROOT "${STAGE}/${NAME}")
 
@@ -45,7 +46,7 @@ file(REMOVE_RECURSE "${STAGE}")
 file(MAKE_DIRECTORY "${ROOT}/third_party")
 
 # The sources: what the build needs and the texts.
-foreach (item CMakeLists.txt LICENSE README.md cmake src scripts)
+foreach (item CMakeLists.txt LICENSE README.md cmake docs src scripts)
     file(COPY "${SAMPLE_DIR}/${item}" DESTINATION "${ROOT}")
 endforeach ()
 
