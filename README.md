@@ -49,6 +49,14 @@ Read back 1000000 Quote events through the feed of the SDK: all 1000000 records 
 The lines between them are the log of QD in the feed that reads the tape back. Its warnings about the `TICKER_DATA` and
 `HISTORY_DATA` messages are expected: the reading endpoint takes only the stream data, which is all a tape has.
 
+The rate is that of the whole loop of the program, not of the writer alone: the loop generates each record, and it sets
+the two prices and the two sizes from doubles (`dxfg_v4_tape_writer_set_double()`), which rounds each of them to a
+decimal as QD does. A program that has its records ready and sets the raw decimals
+(`dxfg_v4_tape_writer_set_wide_decimal()`) writes faster: the
+[TapeBench](https://github.com/dxFeed/dxfeed-graal-native-sdk/tree/main/src/main/c/src/apps/TapeBench) of the SDK, which
+does both with its own records (an OPRA-like mix), writes a binary tape at about twice the rate of this sample on the
+same machine.
+
 `ctest` in the build directory writes binary and text tapes, including one that ends with a part of a batch and an
 empty one, and reads each back (`ctest -C Release` on Windows).
 
