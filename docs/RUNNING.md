@@ -80,8 +80,10 @@ Read back 1000000 Quote events through the feed of the SDK: all 1000000 records 
 ```
 
 The lines between them are the log of QD in the feed that reads the tape back; its warnings about the `TICKER_DATA` and
-`HISTORY_DATA` messages are expected. The program exits with 0 when the tape is written (and, with `--verify`, read back
-unchanged), 1 on an error and 2 on a wrong option.
+`HISTORY_DATA` messages are expected. The rate includes generating the records and rounding their prices and sizes from
+doubles, so the writer alone is faster (see the
+[README of the sources](https://github.com/dxFeed/mdapi-graal-tape-sample#build-and-run)). The program exits with 0 when
+the tape is written (and, with `--verify`, read back unchanged), 1 on an error and 2 on a wrong option.
 
 ## Options
 
