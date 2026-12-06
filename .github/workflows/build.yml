@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Devexperts LLC.
 # SPDX-License-Identifier: MPL-2.0
 
-# Builds the sample on Windows x64 and Linux x64 and runs it (a binary and a text tape, read back through the feed of
-# the SDK); makes the bundle and builds it on both systems without network access to the SDK archives; publishes the
-# bundle as an asset of the GitHub release of a tag v*.
+# Builds and tests the sample on every platform of the SDK (Windows x64, Linux x64 and arm64, macOS x64 and arm64);
+# makes the source bundle and builds the binary bundles from it without network access to the SDK archives; runs each
+# binary bundle as its run guide says, on a system where nothing was built (Windows without the Visual C++
+# Redistributable, Linux with glibc 2.17); publishes the bundles as assets of the GitHub release of a tag v*.
 
 name: build
 
@@ -23,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ windows-2022, ubuntu-22.04 ]
+        os: [ windows-2022, ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel, macos-15 ]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -38,7 +39,7 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Test (a binary and a text tape, read back)
+      - name: Test (binary and text tapes, read back)
         working-directory: build
         run: ctest -C Release --output-on-failure --no-tests=error
 
@@ -50,15 +51,15 @@ jobs:
           "$exe" --verify quotes.qds
           "$exe" --format text --verify quotes-text.qds
 
-  bundle:
-    name: Make the bundle
+  sources:
+    name: Make the source bundle
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
-      # A tag names the bundle; otherwise the script names it after the SDK version (sdk-<version>).
-      - name: Make the bundle
+      # A tag names the bundles; otherwise they are named after the SDK version (sdk-<version>).
+      - name: Make the source bundle
         run: |
           version=()
           if [ "$GITHUB_REF_TYPE" = tag ]; then version=(-DBUNDLE_VERSION="$GITHUB_REF_NAME"); fi
@@ -66,17 +67,95 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: bundle
+          name: sources
           path: dist/*.zip
           if-no-files-found: error
 
-  bundle-test:
-    name: Build the bundle offline (${{ matrix.os }})
-    needs: bundle
+  binaries:
+    name: Build the binary bundle (${{ matrix.platform }})
+    needs: sources
     strategy:
       fail-fast: false
       matrix:
-        os: [ windows-2022, ubuntu-22.04 ]
+        include:
+          - { platform: amd64-windows, os: windows-2022 }
+          # Linux: built on glibc 2.17 (manylinux2014, GCC 10), so that the bundle runs on old systems too.
+          - { platform: amd64-linux, os: ubuntu-22.04, image: quay.io/pypa/manylinux2014_x86_64 }
+          - { platform: aarch64-linux, os: ubuntu-22.04-arm, image: quay.io/pypa/manylinux2014_aarch64 }
+          # macOS: the minimum version of the SDK library of the platform.
+          - { platform: x86_64-osx, os: macos-15-intel, macos: '11.0' }
+          - { platform: aarch64-osx, os: macos-15, macos: '14.0' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The downloads go to a host that does not exist: the build has to take the SDK from third_party.
+      CONFIGURE: >-
+        -DCMAKE_BUILD_TYPE=Release -DDXFEED_GRAAL_NATIVE_SDK_BASE_URL=https://sdk.invalid/
+        ${{ matrix.macos && format('-DCMAKE_OSX_DEPLOYMENT_TARGET={0}', matrix.macos) || '' }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sources
+          path: dist
+
+      - name: Unpack the source bundle
+        run: |
+          cmake -E tar xf dist/*.zip
+          echo "SOURCES=$(basename dist/*.zip .zip)" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "VERSION=-DTAPE_SAMPLE_BUNDLE_VERSION=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build, test and pack (in ${{ matrix.image }})
+        if: matrix.image
+        run: |
+          docker run --rm -v "$PWD:/work" -w "/work/$SOURCES" -e CONFIGURE -e VERSION "${{ matrix.image }}" bash -ec '
+            /opt/python/cp312-cp312/bin/python -m pip install --quiet --root-user-action=ignore cmake
+            export PATH=/opt/python/cp312-cp312/bin:$PATH
+            cmake -S . -B build $CONFIGURE $VERSION
+            cmake --build build --parallel
+            cd build
+            ctest --output-on-failure --no-tests=error
+            cpack
+            echo "The newest glibc symbol of TapeSample: $(objdump -T TapeSample | grep -o "GLIBC_[0-9.]*" | sort -uV | tail -n 1)"'
+
+      - name: Build, test and pack
+        if: ${{ !matrix.image }}
+        run: |
+          cd "$SOURCES"
+          cmake -S . -B build $CONFIGURE $VERSION
+          cmake --build build --config Release --parallel
+          cd build
+          ctest -C Release --output-on-failure --no-tests=error
+          cpack -C Release
+          if [ "$RUNNER_OS" = macOS ]; then otool -L TapeSample; vtool -show-build TapeSample | grep -E "platform|minos"; fi
+
+      - name: List the binary bundle
+        run: cmake -E tar tf "$SOURCES"/build/dist/*.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.platform }}
+          path: ${{ env.SOURCES }}/build/dist/*.zip
+          if-no-files-found: error
+
+  binaries-test:
+    name: Run the binary bundle (${{ matrix.platform }} on ${{ matrix.image || matrix.os }})
+    needs: binaries
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # A Windows container has no Visual C++ Redistributable: the bundle has to bring the runtime.
+          - { platform: amd64-windows, os: windows-2022, image: 'mcr.microsoft.com/windows/servercore:ltsc2022' }
+          - { platform: amd64-linux, os: ubuntu-22.04, image: 'centos:7' }
+          - { platform: amd64-linux, os: ubuntu-24.04 }
+          - { platform: aarch64-linux, os: ubuntu-22.04-arm, image: 'centos:7' }
+          - { platform: x86_64-osx, os: macos-15-intel }
+          - { platform: aarch64-osx, os: macos-15 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -85,32 +164,50 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: bundle
+          name: binary-${{ matrix.platform }}
           path: dist
 
+      # As the run guide (README.md of the bundle) says.
       - name: Unpack
         run: |
-          mkdir unpacked
-          cd unpacked
-          cmake -E tar xf ../dist/*.zip
-          ls
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -Command "Expand-Archive (Get-Item dist/*.zip) -DestinationPath ."
+          else
+            unzip -q dist/*.zip
+          fi
+          bundle=$(basename dist/*.zip .zip)
+          echo "BUNDLE=$bundle" >> "$GITHUB_ENV"
+          ls -l "$bundle"
 
-      # The downloads go to a host that does not exist: the build has to take the SDK from third_party.
-      - name: Configure and build without the downloads
+      # From another directory: the program has to find the SDK library next to itself, not in the current directory.
+      - name: Run
+        if: ${{ !matrix.image }}
         run: |
-          cd unpacked/*/
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DDXFEED_GRAAL_NATIVE_SDK_BASE_URL=https://sdk.invalid/
-          cmake --build build --config Release --parallel
+          exe="$PWD/$BUNDLE/TapeSample"
+          mkdir run && cd run
+          "$exe" --verify
+          "$exe" --format text --records 10000 --verify quotes.txt
 
-      - name: Test
+      - name: Run (in ${{ matrix.image }})
+        if: matrix.image && runner.os == 'Linux'
         run: |
-          cd unpacked/*/build
-          ctest -C Release --output-on-failure --no-tests=error
+          docker run --rm -v "$PWD/$BUNDLE:/bundle" -w /tmp "${{ matrix.image }}" sh -ec '
+            ldd --version | head -n 1
+            /bundle/TapeSample --verify
+            /bundle/TapeSample --format text --records 10000 --verify quotes.txt'
+
+      - name: Run (in ${{ matrix.image }})
+        if: matrix.image && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          docker run --rm -v "${PWD}\${env:BUNDLE}:C:\bundle" -w C:\bundle "${{ matrix.image }}" cmd /c `
+            "if exist C:\Windows\System32\vcruntime140.dll (echo The image has the Visual C++ runtime & exit 1) else (TapeSample.exe --verify && TapeSample.exe --format text --records 10000 --verify quotes.txt)"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
   release:
-    name: Publish the bundle
+    name: Publish the bundles
     if: github.ref_type == 'tag'
-    needs: [ build, bundle-test ]
+    needs: [ build, binaries-test ]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
@@ -118,14 +215,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: bundle
           path: dist
+          merge-multiple: true
 
       - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          ls -l dist
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber
           else

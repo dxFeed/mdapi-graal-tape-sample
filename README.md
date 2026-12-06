@@ -9,11 +9,15 @@ The tape writer is native code inside the SDK library. It needs no isolate and r
 millions of records per second, and the bytes of the tape are those that QD writes for the same records. Any QD or dxFeed
 tool reads the tape as any other QD tape.
 
+To only run it, take the binary bundle of your platform from the
+[releases](https://github.com/dxFeed/mdapi-graal-tape-sample/releases): it runs as unpacked, see
+[the run guide](docs/RUNNING.md).
+
 ## Requirements
 
-- CMake 3.21 or newer and a C++17 compiler (Visual Studio 2019 or newer, GCC 9 or newer, Clang).
-- Windows x64 or Linux x64 (glibc). The CI of this repository builds and runs the sample on both. The SDK archives of
-  Linux aarch64 and macOS are pinned too and are expected to work, but they are not tested here.
+- CMake 3.21 or newer and a C++17 compiler (Visual Studio 2019 or newer, GCC 9 or newer, Clang, Apple Clang).
+- Windows x64, Linux x64 or arm64 (glibc), macOS x64 or arm64: the platforms of the SDK. The CI of this repository
+  builds and runs the sample on each of them.
 - The dxFeed Graal Native SDK 3.20.0 or newer (the release that has the tape writer). CMake downloads it.
 
 ## Build and run
@@ -124,7 +128,7 @@ executable. The archive comes from the first of these:
    cmake -S . -B build -DDXFEED_GRAAL_NATIVE_SDK_URL=/path/to/graal-native-sdk-3.20.0-amd64-linux.zip
    ```
 
-2. `third_party/graal-native-sdk-<version>-<platform>.zip`: the archives of the bundle (see below).
+2. `third_party/graal-native-sdk-<version>-<platform>.zip`: the archives of the source bundle (see below).
 3. The archive of the platform on the [releases page of the SDK](https://github.com/dxFeed/dxfeed-graal-native-sdk/releases).
 
 The version and the SHA-256 of the release archives are pinned in
@@ -136,23 +140,48 @@ add its SHA-256 there. An unpacked archive is used as it is with the standard va
 To get the SDK the same way in your project, copy the two files of `cmake/`, `include()` the first one and link your
 target with `DxFeedGraalNativeSdk`.
 
-## The bundle
+## The bundles
 
-The bundle is a zip of the sources with the SDK archives of Windows x64 and Linux x64 in `third_party/`: it builds
-without network access, as above. The releases of this repository have it as an asset. To make one:
+Each release of this repository has these assets:
+
+- `mdapi-graal-tape-sample-<version>-sources.zip`, the source bundle: the sources with the SDK archives of all five
+  platforms in `third_party/`. It builds on each of them without network access, as above.
+- `mdapi-graal-tape-sample-<version>-<platform>.zip`, a binary bundle for each platform (`amd64-windows`, `amd64-linux`,
+  `aarch64-linux`, `x86_64-osx`, `aarch64-osx`): the program, the SDK library next to it, [the run guide](docs/RUNNING.md)
+  as its `README.md` and the licenses. It runs as unpacked; the Windows bundle brings the Visual C++ runtime too.
+
+The SDK is a shared library only (a GraalVM native image), so the program cannot be linked statically with it: a binary
+bundle carries the library, and the program finds it in its own directory (the rpath is `$ORIGIN` on Linux and
+`@loader_path` on macOS). On Linux the C++ runtime is linked in (`-static-libstdc++ -static-libgcc`), and the release
+bundles are built on glibc 2.17, so they run on CentOS 7 and newer glibc-based distributions (with zlib).
+
+To make the source bundle:
 
 ```sh
 cmake -P scripts/make-bundle.cmake
 ```
 
-It downloads the two archives (or takes them from `-DSDK_ARCHIVE_DIR=<dir>`), checks their SHA-256 and writes
-`dist/mdapi-graal-tape-sample-sdk-<version>.zip`. The header of the script lists its options.
+It downloads the five SDK archives (or takes them from `-DSDK_ARCHIVE_DIR=<dir>`), checks their SHA-256 and writes
+`dist/mdapi-graal-tape-sample-sdk-<version>-sources.zip`. The header of the script lists its options.
+
+To make the binary bundle of your platform, run `cpack` in the build directory after the build (`cpack -C Release` on
+Windows): it writes `dist/mdapi-graal-tape-sample-sdk-<version>-<platform>.zip` there. The bundle runs on systems like
+the one it was built on; the release bundles are built for old systems (glibc 2.17, macOS 11 on x64 and 14 on arm64),
+as [the workflow](.github/workflows/build.yml) shows.
 
 ## CI
 
-[.github/workflows/build.yml](.github/workflows/build.yml) builds the sample on Windows x64 and Linux x64, writes a
-binary and a text tape and reads them back, makes the bundle and builds it again on both systems with the downloads
-pointed at a host that does not exist. A tag `v*` publishes the bundle as an asset of its GitHub release.
+[.github/workflows/build.yml](.github/workflows/build.yml):
+
+1. builds the sample on Windows x64, Linux x64 and arm64, macOS x64 and arm64, writes binary and text tapes and reads
+   them back;
+2. makes the source bundle and builds the binary bundles from it, with the downloads pointed at a host that does not
+   exist (Linux in the manylinux2014 containers, glibc 2.17; macOS for macOS 11 on x64 and macOS 14 on arm64, the
+   minimum versions of the SDK library);
+3. runs each binary bundle as the run guide says on a system where nothing was built: Windows in a container without
+   the Visual C++ Redistributable, Linux in CentOS 7 containers (glibc 2.17) and on Ubuntu 24.04, macOS on another
+   runner;
+4. on a tag `v*`, publishes the source bundle and the binary bundles as assets of its GitHub release.
 
 ## License
 
