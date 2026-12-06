@@ -31,7 +31,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -56,7 +56,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # A tag names the bundles; otherwise they are named after the SDK version (sdk-<version>).
       - name: Make the source bundle
@@ -65,7 +65,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then version=(-DBUNDLE_VERSION="$GITHUB_REF_NAME"); fi
           cmake -DOUTPUT_DIR=dist "${version[@]}" -P scripts/make-bundle.cmake
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sources
           path: dist/*.zip
@@ -96,7 +96,7 @@ jobs:
         -DCMAKE_BUILD_TYPE=Release -DDXFEED_GRAAL_NATIVE_SDK_BASE_URL=https://sdk.invalid/
         ${{ matrix.macos && format('-DCMAKE_OSX_DEPLOYMENT_TARGET={0}', matrix.macos) || '' }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: sources
           path: dist
@@ -136,7 +136,7 @@ jobs:
       - name: List the binary bundle
         run: cmake -E tar tf "$SOURCES"/build/dist/*.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-${{ matrix.platform }}
           path: ${{ env.SOURCES }}/build/dist/*.zip
@@ -162,7 +162,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: binary-${{ matrix.platform }}
           path: dist
@@ -213,7 +213,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
