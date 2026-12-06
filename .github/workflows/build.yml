@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ windows-2022, ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel, macos-14 ]
+        os: [ windows-2022, ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel, macos-15 ]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -84,7 +84,7 @@ jobs:
           - { platform: aarch64-linux, os: ubuntu-22.04-arm, image: quay.io/pypa/manylinux2014_aarch64 }
           # macOS: the minimum version of the SDK library of the platform.
           - { platform: x86_64-osx, os: macos-15-intel, macos: '11.0' }
-          - { platform: aarch64-osx, os: macos-14, macos: '14.0' }
+          - { platform: aarch64-osx, os: macos-15, macos: '14.0' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
