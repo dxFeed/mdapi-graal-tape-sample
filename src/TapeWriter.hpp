@@ -15,7 +15,7 @@ namespace sample {
 
 // An error of the tape writer, with the message that the writer keeps.
 class TapeError : public std::runtime_error {
-  public:
+    public:
     using std::runtime_error::runtime_error;
 };
 
@@ -36,7 +36,7 @@ inline std::int32_t findRecord(const char *name) {
 //
 // One thread at a time uses a writer.
 class TapeWriter {
-  public:
+    public:
     // Opens the tape: creates or truncates its file. The address is the file with its options, e.g.
     // "tape:quotes.qds[format=text]".
     explicit TapeWriter(const std::string &address) {
@@ -109,7 +109,7 @@ class TapeWriter {
         check(result, "cannot close the tape");
     }
 
-  private:
+    private:
     void check(std::int32_t result, const char *what) {
         if (result != DXFG_EXECUTE_SUCCESSFULLY) {
             throw TapeError(std::string(what) + ": " + lastError());
