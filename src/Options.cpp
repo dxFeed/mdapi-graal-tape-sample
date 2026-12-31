@@ -29,7 +29,7 @@ template <typename T> bool parseNumber(std::string_view text, T minimum, T &valu
 const char *usage() {
     return "Usage: TapeSample [options] [file]\n"
            "\n"
-           "Generates Quote records and writes them to a QD tape with the tape writer of the dxFeed Graal Native SDK.\n"
+           "Generates Quote records and writes them to a QD tape with the QTP writer of the dxFeed Graal Native SDK.\n"
            "\n"
            "  file               the tape to write (default: quotes.qds)\n"
            "  --format <format>  binary (default) or text\n"

@@ -37,7 +37,7 @@ set(DXFEED_GRAAL_NATIVE_SDK_URL "$ENV{DXFEED_GRAAL_NATIVE_SDK_URL}" CACHE STRING
 set(DXFEED_GRAAL_NATIVE_SDK_URL_SHA256 "" CACHE STRING "The SHA-256 of the archive of DXFEED_GRAAL_NATIVE_SDK_URL")
 
 if (DXFEED_GRAAL_NATIVE_SDK_VERSION VERSION_LESS DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION)
-    message(FATAL_ERROR "The tape writer needs the dxFeed Graal Native SDK ${DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION} "
+    message(FATAL_ERROR "The QTP writer needs the dxFeed Graal Native SDK ${DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION} "
             "or newer, not ${DXFEED_GRAAL_NATIVE_SDK_VERSION}")
 endif ()
 
@@ -53,7 +53,7 @@ endif ()
 if (WIN32)
     set(DXFEED_GRAAL_NATIVE_SDK_PLATFORM "${_dxfg_cpu}-windows")
 elseif (APPLE)
-    # The macOS archives name the Intel CPU x86_64.
+    # The macOS archives name the Intel CPU x86_64; the SDK has none for it since 4.0.0.
     if (_dxfg_cpu STREQUAL "amd64")
         set(_dxfg_cpu x86_64)
     endif ()

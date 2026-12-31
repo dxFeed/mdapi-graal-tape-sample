@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Devexperts LLC.
 # SPDX-License-Identifier: MPL-2.0
 
-# Builds and tests the sample on every platform of the SDK (Windows x64, Linux x64 and arm64, macOS x64 and arm64);
+# Builds and tests the sample on every platform of the SDK (Windows x64, Linux x64 and arm64, macOS arm64);
 # makes the source bundle and builds the binary bundles from it without network access to the SDK archives; runs each
 # binary bundle as its run guide says, on a system where nothing was built (Windows without the Visual C++
 # Redistributable, Linux with glibc 2.17); publishes the bundles as assets of the GitHub release of a tag v*.
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ windows-2022, ubuntu-22.04, ubuntu-22.04-arm, macos-15-intel, macos-15 ]
+        os: [ windows-2022, ubuntu-22.04, ubuntu-22.04-arm, macos-15 ]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -83,7 +83,6 @@ jobs:
           - { platform: amd64-linux, os: ubuntu-22.04, image: quay.io/pypa/manylinux2014_x86_64 }
           - { platform: aarch64-linux, os: ubuntu-22.04-arm, image: quay.io/pypa/manylinux2014_aarch64 }
           # macOS: the minimum version of the SDK library of the platform.
-          - { platform: x86_64-osx, os: macos-15-intel, macos: '11.0' }
           - { platform: aarch64-osx, os: macos-15, macos: '14.0' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -154,7 +153,6 @@ jobs:
           - { platform: amd64-linux, os: ubuntu-22.04, image: 'centos:7' }
           - { platform: amd64-linux, os: ubuntu-24.04 }
           - { platform: aarch64-linux, os: ubuntu-22.04-arm, image: 'centos:7' }
-          - { platform: x86_64-osx, os: macos-15-intel }
           - { platform: aarch64-osx, os: macos-15 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30

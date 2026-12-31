@@ -13,7 +13,7 @@
 
 namespace sample {
 
-// An error of the tape writer, with the message that the writer keeps.
+// An error of the QTP writer, with the message that the writer keeps.
 class TapeError : public std::runtime_error {
     public:
     using std::runtime_error::runtime_error;
@@ -24,14 +24,14 @@ class TapeError : public std::runtime_error {
 inline std::int32_t findRecord(const char *name) {
     std::int32_t record = -1;
 
-    if (dxfg_v4_tape_find_record(name, &record) != DXFG_EXECUTE_SUCCESSFULLY) {
-        throw TapeError(std::string("the tape writer has no record ") + name);
+    if (dxfg_v4_qtp_find_record(name, &record) != DXFG_EXECUTE_SUCCESSFULLY) {
+        throw TapeError(std::string("the QTP writer has no record ") + name);
     }
 
     return record;
 }
 
-// A thin owner of a dxfg_v4_tape_writer_t: it opens the writer, turns a failed call into a TapeError with the message
+// A thin owner of a dxfg_v4_qtp_writer_t: it opens the writer, turns a failed call into a TapeError with the message
 // of the writer, and releases the writer. The calls are inline: a call of the writer costs a few nanoseconds.
 //
 // One thread at a time uses a writer.
@@ -42,7 +42,7 @@ class TapeWriter {
     explicit TapeWriter(const std::string &address) {
         char error[512] = {};
 
-        if (dxfg_v4_tape_writer_open(address.c_str(), error, static_cast<std::int32_t>(sizeof(error)), &writer_) !=
+        if (dxfg_v4_qtp_writer_open(address.c_str(), error, static_cast<std::int32_t>(sizeof(error)), &writer_) !=
             DXFG_EXECUTE_SUCCESSFULLY) {
             throw TapeError("cannot open the tape '" + address + "': " + error);
         }
@@ -51,7 +51,7 @@ class TapeWriter {
     // Releases the writer, closing it first when close() was not called; the error of that close is lost, so call
     // close() to know that the tape is complete.
     ~TapeWriter() {
-        dxfg_v4_tape_writer_release(writer_);
+        dxfg_v4_qtp_writer_release(writer_);
     }
 
     TapeWriter(const TapeWriter &) = delete;
@@ -62,8 +62,8 @@ class TapeWriter {
     std::vector<std::int32_t> findFields(std::int32_t record, const std::vector<const char *> &names) {
         std::vector<std::int32_t> fields(names.size(), -1);
 
-        check(dxfg_v4_tape_writer_find_fields(writer_, record, names.data(), static_cast<std::int32_t>(names.size()),
-                                              fields.data()),
+        check(dxfg_v4_qtp_writer_find_fields(writer_, record, names.data(), static_cast<std::int32_t>(names.size()),
+                                             fields.data()),
               "cannot find the fields");
 
         return fields;
@@ -72,37 +72,37 @@ class TapeWriter {
     // Opens a record with its symbol and the time of its event. A failed begin opens no record when the writer cannot
     // write (closed, or an error of its file), so it is checked.
     void beginRecord(std::int32_t record, std::string_view symbol, std::int64_t timeMillis) {
-        check(dxfg_v4_tape_writer_begin_record(writer_, record, symbol.data(), static_cast<std::int32_t>(symbol.size()),
-                                               0, timeMillis),
+        check(dxfg_v4_qtp_writer_begin_record(writer_, record, symbol.data(), static_cast<std::int32_t>(symbol.size()),
+                                              0, timeMillis),
               "cannot begin a record");
     }
 
     // The setters need no check of their own: a failed setter makes the record fail, and endRecord() reports the
     // first error of the record.
     void setInt(std::int32_t field, std::int32_t value) {
-        dxfg_v4_tape_writer_set_int(writer_, field, value);
+        dxfg_v4_qtp_writer_set_int(writer_, field, value);
     }
 
     // A decimal field (e.g. BidPrice) from a double, rounded as QD rounds it.
     void setDouble(std::int32_t field, double value) {
-        dxfg_v4_tape_writer_set_double(writer_, field, value);
+        dxfg_v4_qtp_writer_set_double(writer_, field, value);
     }
 
     // Writes the record, or reports the first error of a call inside it (the record is then not written).
     void endRecord() {
-        check(dxfg_v4_tape_writer_end_record(writer_), "cannot write a record");
+        check(dxfg_v4_qtp_writer_end_record(writer_), "cannot write a record");
     }
 
     // Ends a batch of records, as one batch of data of QD.
     void endBatch() {
-        check(dxfg_v4_tape_writer_end_batch(writer_), "cannot end a batch");
+        check(dxfg_v4_qtp_writer_end_batch(writer_), "cannot end a batch");
     }
 
     // Writes the rest and the end of the tape and closes the file. An error of the file can come only here.
     void close() {
-        const std::int32_t result = dxfg_v4_tape_writer_close(writer_);
+        const std::int32_t result = dxfg_v4_qtp_writer_close(writer_);
 
-        if (result == DXFG_V4_TAPE_RECORD_DISCARDED) {
+        if (result == DXFG_V4_QTP_RECORD_DISCARDED) {
             throw TapeError("the tape is closed with a record open: that record is not written");
         }
 
@@ -118,9 +118,9 @@ class TapeWriter {
 
     std::string lastError() {
         char message[512] = {};
-        std::int32_t code = DXFG_V4_TAPE_ERROR_NONE;
+        std::int32_t code = DXFG_V4_QTP_ERROR_NONE;
 
-        if (dxfg_v4_tape_writer_get_error(writer_, message, static_cast<std::int32_t>(sizeof(message)), &code) !=
+        if (dxfg_v4_qtp_writer_get_error(writer_, message, static_cast<std::int32_t>(sizeof(message)), &code) !=
             DXFG_EXECUTE_SUCCESSFULLY) {
             return "no error message";
         }
@@ -128,7 +128,7 @@ class TapeWriter {
         return std::string(message) + " (code " + std::to_string(code) + ")";
     }
 
-    dxfg_v4_tape_writer_t *writer_ = nullptr;
+    dxfg_v4_qtp_writer_t *writer_ = nullptr;
 };
 
 } // namespace sample

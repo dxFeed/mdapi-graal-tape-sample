@@ -16,7 +16,7 @@ struct Options {
     std::string format = "binary";
     std::int64_t records = 1'000'000;
     std::int32_t symbols = 100;
-    // The records of a batch: dxfg_v4_tape_writer_end_batch() after each of them.
+    // The records of a batch: dxfg_v4_qtp_writer_end_batch() after each of them.
     std::int32_t batch = 100;
     std::uint64_t seed = 1;
     // Read the tape back through the feed of the SDK and compare each record with the generated one.
@@ -25,7 +25,7 @@ struct Options {
     bool fields = false;
     bool help = false;
 
-    // The address of the tape for dxfg_v4_tape_writer_open(): the file and its options.
+    // The address of the tape for dxfg_v4_qtp_writer_open(): the file and its options.
     std::string address() const {
         return "tape:" + file + "[format=" + format + "]";
     }
