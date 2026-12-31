@@ -33,7 +33,7 @@ if (NOT DEFINED BUNDLE_VERSION)
 endif ()
 
 if (NOT DEFINED PLATFORMS)
-    set(PLATFORMS amd64-windows amd64-linux aarch64-linux x86_64-osx aarch64-osx)
+    set(PLATFORMS amd64-windows amd64-linux aarch64-linux aarch64-osx)
 endif ()
 
 get_filename_component(OUTPUT_DIR "${OUTPUT_DIR}" ABSOLUTE)

@@ -1,7 +1,7 @@
 # mdapi-graal-tape-sample: how to run it
 
 This directory is a binary bundle of [mdapi-graal-tape-sample](https://github.com/dxFeed/mdapi-graal-tape-sample), a
-small program that writes a QD tape with the tape writer of the
+small program that writes a QD tape with the QTP writer of the
 [dxFeed Graal Native SDK](https://github.com/dxFeed/dxfeed-graal-native-sdk) and reads it back. Nothing has to be built
 or installed: unpack the bundle and run the program.
 
@@ -25,7 +25,6 @@ copied anywhere as a whole.
 | `amd64-windows` | Windows 10 or newer, x64                                                | Windows Server 2022 Core (a container)    |
 | `amd64-linux`   | Linux x64 with glibc 2.17 or newer (CentOS 7 and newer) and zlib        | CentOS 7 (a container), Ubuntu 24.04      |
 | `aarch64-linux` | Linux arm64 with glibc 2.17 or newer and zlib                           | CentOS 7 (a container)                    |
-| `x86_64-osx`    | macOS 11 or newer on an Intel Mac                                       | macOS 15                                  |
 | `aarch64-osx`   | macOS 14 or newer on Apple silicon                                      | macOS 15                                  |
 
 The systems are what the program and the library are built for; the CI runs each bundle on the systems of the last
@@ -112,6 +111,6 @@ Any QD or dxFeed tool reads the tape, e.g. the `dump` tool of [QD](https://githu
 
 ## The sources
 
-The sources, how the program uses the tape writer and how to build it are in the
+The sources, how the program uses the QTP writer and how to build it are in the
 [repository](https://github.com/dxFeed/mdapi-graal-tape-sample). Each release also has a source bundle,
 `mdapi-graal-tape-sample-<version>-sources.zip`, that builds on every platform above without network access.

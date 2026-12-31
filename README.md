@@ -1,11 +1,11 @@
 # mdapi-graal-tape-sample
 
-A small C++17 program that writes a QD tape with the tape writer of the
+A small C++17 program that writes a QD tape with the QTP writer of the
 [dxFeed Graal Native SDK](https://github.com/dxFeed/dxfeed-graal-native-sdk): it generates Quote records and writes them
-to a binary or text tape with the `dxfg_v4_tape_*` functions, then reads the tape back through the feed of the SDK and
+to a binary or text tape with the `dxfg_v4_qtp_*` functions, then reads the tape back through the feed of the SDK and
 checks that every record came back unchanged.
 
-The tape writer is native code inside the SDK library. It needs no isolate and runs no Java code: one thread writes
+The QTP writer is native code inside the SDK library. It needs no isolate and runs no Java code: one thread writes
 millions of records per second, and the bytes of the tape are those that QD writes for the same records. Any QD or dxFeed
 tool reads the tape as any other QD tape.
 
@@ -16,9 +16,10 @@ To only run it, take the binary bundle of your platform from the
 ## Requirements
 
 - CMake 3.21 or newer and a C++17 compiler (Visual Studio 2019 or newer, GCC 9 or newer, Clang, Apple Clang).
-- Windows x64, Linux x64 or arm64 (glibc), macOS x64 or arm64: the platforms of the SDK. The CI of this repository
-  builds and runs the sample on each of them.
-- The dxFeed Graal Native SDK 3.20.0 or newer (the release that has the tape writer). CMake downloads it.
+- Windows x64, Linux x64 or arm64 (glibc), macOS arm64: the platforms of the SDK. The CI of this repository builds and
+  runs the sample on each of them.
+- The dxFeed Graal Native SDK 4.0.0, which CMake downloads. The code builds with 3.21.0 and newer, the releases
+  that have the QTP writer.
 
 ## Build and run
 
@@ -50,9 +51,9 @@ The lines between them are the log of QD in the feed that reads the tape back. I
 `HISTORY_DATA` messages are expected: the reading endpoint takes only the stream data, which is all a tape has.
 
 The rate is that of the whole loop of the program, not of the writer alone: the loop generates each record, and it sets
-the two prices and the two sizes from doubles (`dxfg_v4_tape_writer_set_double()`), which rounds each of them to a
+the two prices and the two sizes from doubles (`dxfg_v4_qtp_writer_set_double()`), which rounds each of them to a
 decimal as QD does. A program that has its records ready and sets the raw decimals
-(`dxfg_v4_tape_writer_set_wide_decimal()`) writes faster: the
+(`dxfg_v4_qtp_writer_set_wide_decimal()`) writes faster: the
 [TapeBench](https://github.com/dxFeed/dxfeed-graal-native-sdk/tree/main/src/main/c/src/apps/TapeBench) of the SDK, which
 does both with its own records (an OPRA-like mix), writes a binary tape at about twice the rate of this sample on the
 same machine.
@@ -85,28 +86,29 @@ them.
 The code is in [src/main.cpp](src/main.cpp) and a thin C++ owner of the writer in [src/TapeWriter.hpp](src/TapeWriter.hpp).
 The steps are those of every program that writes a tape:
 
-1. `dxfg_v4_tape_is_available()` tells whether the SDK build has the writer (its iOS builds have none).
-2. `dxfg_v4_tape_find_record("Quote", &record)` finds the record once; its number does not depend on a writer.
-3. `dxfg_v4_tape_writer_open("tape:quotes.qds[format=text]", ...)` opens the tape. The address is the one of a QD tape:
-   the file and its options (`format`, `time`, `opt`).
-4. `dxfg_v4_tape_writer_find_fields()` finds the fields of the record for this writer, once: their numbers depend on
+1. `dxfg_v4_qtp_is_available()` tells whether the SDK build has the writer.
+2. `dxfg_v4_qtp_find_record("Quote", &record)` finds the record once; its number does not depend on a writer.
+3. `dxfg_v4_qtp_writer_open("tape:quotes.qds[format=text]", ...)` opens the tape. The address is the one of a QD tape:
+   the file and its options (`format`, `time`, `compression`, `split` and others). It can also name network peers, which
+   this sample does not use.
+4. `dxfg_v4_qtp_writer_find_fields()` finds the fields of the record for this writer, once: their numbers depend on
    the options of the writer (with `time=field` the fields `EventTime` and `EventSequence` come first).
-5. For each record: `dxfg_v4_tape_writer_begin_record()` with the symbol and the time of the event, a setter per field
+5. For each record: `dxfg_v4_qtp_writer_begin_record()` with the symbol and the time of the event, a setter per field
    (`set_int` for times and exchange codes, `set_double` for prices and sizes, rounded as QD rounds them), and
-   `dxfg_v4_tape_writer_end_record()`. A field that is not set is 0.
-6. `dxfg_v4_tape_writer_end_batch()` after each batch: the records that QD would get in one piece of data.
-7. `dxfg_v4_tape_writer_close()` writes the rest and the end of the tape. Check its result: an error of the file may come
-   only here. `dxfg_v4_tape_writer_release()` frees the writer.
+   `dxfg_v4_qtp_writer_end_record()`. A field that is not set is 0.
+6. `dxfg_v4_qtp_writer_end_batch()` after each batch: the records that QD would get in one piece of data.
+7. `dxfg_v4_qtp_writer_close()` writes the rest and the end of the tape. Check its result: an error of the file may come
+   only here. `dxfg_v4_qtp_writer_release()` frees the writer.
 
 Error handling: each function returns 0 on success and -1 on error, and the writer keeps the message of its last error
-(`dxfg_v4_tape_writer_get_error()`), which `TapeWriter` turns into an exception. A failed setter makes its record fail:
+(`dxfg_v4_qtp_writer_get_error()`), which `TapeWriter` turns into an exception. A failed setter makes its record fail:
 `end_record` then returns the first error of the record and the record is not written, so the sample checks `begin_record`
 and `end_record` only. An error of the file is sticky: every later call returns it.
 
-The writer also takes a batch of records in one call (`dxfg_v4_tape_writer_write_batch()`), which suits the languages
+The writer also takes a batch of records in one call (`dxfg_v4_qtp_writer_write_batch()`), which suits the languages
 whose calls into C are expensive. The reference of every function is in
-[dxfg_v4_tape.h](https://github.com/dxFeed/dxfeed-graal-native-sdk/blob/v3.20.0/src/main/c/api/dxfg_v4_tape.h), and
-[the tape page of the wrapper guide](https://github.com/dxFeed/dxfeed-graal-native-sdk/blob/v3.20.0/docs/wrapper-guide/tape.md)
+[dxfg_v4_qtp_writer.h](https://github.com/dxFeed/dxfeed-graal-native-sdk/blob/v4.0.0/src/main/c/api/dxfg_v4_qtp_writer.h), and
+[the tape page of the wrapper guide](https://github.com/dxFeed/dxfeed-graal-native-sdk/blob/v4.0.0/docs/wrapper-guide/tape.md)
 says which way of writing suits which language, how the writer uses threads and what it does not support. Both files are
 also in the SDK archive.
 
@@ -133,7 +135,7 @@ executable. The archive comes from the first of these:
    archive. Give its SHA-256 with `DXFEED_GRAAL_NATIVE_SDK_URL_SHA256` to have it checked.
 
    ```sh
-   cmake -S . -B build -DDXFEED_GRAAL_NATIVE_SDK_URL=/path/to/graal-native-sdk-3.20.0-amd64-linux.zip
+   cmake -S . -B build -DDXFEED_GRAAL_NATIVE_SDK_URL=/path/to/graal-native-sdk-4.0.0-amd64-linux.zip
    ```
 
 2. `third_party/graal-native-sdk-<version>-<platform>.zip`: the archives of the source bundle (see below).
@@ -141,8 +143,8 @@ executable. The archive comes from the first of these:
 
 The version and the SHA-256 of the release archives are pinned in
 [cmake/DxFeedGraalNativeSdkVersion.cmake](cmake/DxFeedGraalNativeSdkVersion.cmake), and the archives of 2 and 3 are
-checked against them. `-DDXFEED_GRAAL_NATIVE_SDK_VERSION=<version>` takes another release, without a check unless you
-add its SHA-256 there. An unpacked archive is used as it is with the standard variable of FetchContent:
+checked against them. `-DDXFEED_GRAAL_NATIVE_SDK_VERSION=<version>` takes another release, without a check. An unpacked
+archive is used as it is with the standard variable of FetchContent:
 `-DFETCHCONTENT_SOURCE_DIR_DXFEEDGRAALNATIVESDK=<the directory>`.
 
 To get the SDK the same way in your project, copy the two files of `cmake/`, `include()` the first one and link your
@@ -152,10 +154,10 @@ target with `DxFeedGraalNativeSdk`.
 
 Each release of this repository has these assets:
 
-- `mdapi-graal-tape-sample-<version>-sources.zip`, the source bundle: the sources with the SDK archives of all five
+- `mdapi-graal-tape-sample-<version>-sources.zip`, the source bundle: the sources with the SDK archives of all four
   platforms in `third_party/`. It builds on each of them without network access, as above.
 - `mdapi-graal-tape-sample-<version>-<platform>.zip`, a binary bundle for each platform (`amd64-windows`, `amd64-linux`,
-  `aarch64-linux`, `x86_64-osx`, `aarch64-osx`): the program, the SDK library next to it, [the run guide](docs/RUNNING.md)
+  `aarch64-linux`, `aarch64-osx`): the program, the SDK library next to it, [the run guide](docs/RUNNING.md)
   as its `README.md` and the licenses. It runs as unpacked; the Windows bundle brings the Visual C++ runtime too.
 
 The SDK is a shared library only (a GraalVM native image), so the program cannot be linked statically with it: a binary
@@ -169,23 +171,23 @@ To make the source bundle:
 cmake -P scripts/make-bundle.cmake
 ```
 
-It downloads the five SDK archives (or takes them from `-DSDK_ARCHIVE_DIR=<dir>`), checks their SHA-256 and writes
+It downloads the four SDK archives (or takes them from `-DSDK_ARCHIVE_DIR=<dir>`), checks their SHA-256 and writes
 `dist/mdapi-graal-tape-sample-sdk-<version>-sources.zip`. The header of the script lists its options.
 
 To make the binary bundle of your platform, run `cpack` in the build directory after the build (`cpack -C Release` on
 Windows): it writes `dist/mdapi-graal-tape-sample-sdk-<version>-<platform>.zip` there. The bundle runs on systems like
-the one it was built on; the release bundles are built for old systems (glibc 2.17, macOS 11 on x64 and 14 on arm64),
-as [the workflow](.github/workflows/build.yml) shows.
+the one it was built on; the release bundles are built for old systems (glibc 2.17, macOS 14), as
+[the workflow](.github/workflows/build.yml) shows.
 
 ## CI
 
 [.github/workflows/build.yml](.github/workflows/build.yml):
 
-1. builds the sample on Windows x64, Linux x64 and arm64, macOS x64 and arm64, writes binary and text tapes and reads
-   them back;
+1. builds the sample on Windows x64, Linux x64 and arm64 and macOS arm64, writes binary and text tapes and reads them
+   back;
 2. makes the source bundle and builds the binary bundles from it, with the downloads pointed at a host that does not
-   exist (Linux in the manylinux2014 containers, glibc 2.17; macOS for macOS 11 on x64 and macOS 14 on arm64, the
-   minimum versions of the SDK library);
+   exist (Linux in the manylinux2014 containers, glibc 2.17; macOS for macOS 14; these are the minimum versions of the
+   SDK library);
 3. runs each binary bundle as the run guide says on a system where nothing was built: Windows in a container without
    the Visual C++ Redistributable, Linux in CentOS 7 containers (glibc 2.17) and on Ubuntu 24.04, macOS on another
    runner;

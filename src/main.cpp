@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Devexperts LLC.
 // SPDX-License-Identifier: MPL-2.0
 
-// TapeSample: generates Quote records and writes them to a QD tape with the tape writer of the dxFeed Graal Native SDK
-// (the dxfg_v4_tape_ functions of dxfg_v4_tape.h), then optionally reads the tape back through the feed of the SDK.
+// TapeSample: generates Quote records and writes them to a QD tape with the QTP writer of the dxFeed Graal Native SDK
+// (the dxfg_v4_qtp_ functions of dxfg_v4_qtp_writer.h), then optionally reads the tape back through the feed of the
+// SDK.
 
 #include "Options.hpp"
 #include "QuoteGenerator.hpp"
@@ -31,8 +32,8 @@ void printQuoteFields() {
     const std::int32_t record = findRecord("Quote");
     std::int32_t count = 0;
 
-    dxfg_v4_tape_get_qd_version(&version);
-    dxfg_v4_tape_get_field_count(record, &count);
+    dxfg_v4_qtp_get_qd_version(&version);
+    dxfg_v4_qtp_get_field_count(record, &count);
     std::cout << "The fields of the Quote record of the dxFeed scheme of " << (version != nullptr ? version : "QD")
               << " (number, name, QD serial type id):\n";
 
@@ -40,8 +41,8 @@ void printQuoteFields() {
         const char *name = nullptr;
         std::int32_t serialType = 0;
 
-        dxfg_v4_tape_get_field_name(record, field, &name);
-        dxfg_v4_tape_get_field_serial_type(record, field, &serialType);
+        dxfg_v4_qtp_get_field_name(record, field, &name);
+        dxfg_v4_qtp_get_field_serial_type(record, field, &serialType);
         std::cout << "  " << field << ' ' << name << ' ' << serialType << '\n';
     }
 }
@@ -117,11 +118,11 @@ int main(int argc, char *argv[]) {
         return 0;
     }
 
-    // The writer is in the SDK 3.20.0 and later, not in its iOS builds.
+    // The writer needs no isolate, and neither does this check.
     std::int32_t available = 0;
 
-    if (dxfg_v4_tape_is_available(&available) != DXFG_EXECUTE_SUCCESSFULLY || available != 1) {
-        std::cerr << "TapeSample: this build of the dxFeed Graal Native SDK has no tape writer\n";
+    if (dxfg_v4_qtp_is_available(&available) != DXFG_EXECUTE_SUCCESSFULLY || available != 1) {
+        std::cerr << "TapeSample: this build of the dxFeed Graal Native SDK has no QTP writer\n";
 
         return 1;
     }
